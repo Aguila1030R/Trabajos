@@ -1,0 +1,129 @@
+<script>
+const API_KEY = "AQ.Ab8RN6LgHDYthSYgSuR0jetuz9dkCgYMC7DRTUbFc2CVEsjy7g
+"; // Pon aquí tu propia clave
+
+const chat = document.getElementById("chat");
+
+function add(text,type){
+const div=document.createElement("div");
+div.className="msg "+type;
+div.textContent=text;
+chat.appendChild(div);
+chat.scrollTop=chat.scrollHeight;
+}
+
+function speak(text){
+if(!("speechSynthesis" in window)) return;
+
+const utter = new SpeechSynthesisUtterance(text);
+utter.lang = "es-ES";
+speechSynthesis.speak(utter);
+}
+
+async function askGemini(prompt){
+
+const response = await fetch(
+https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY},
+{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({
+contents:[
+{
+parts:[
+{ text: prompt }
+ ]
+}
+]
+})
+}
+);
+
+if(!response.ok){
+throw new Error("Error API");
+}
+
+const data = await response.json();
+
+return (
+data.candidates?.[0]?.content?.parts?.[0]?.text ||
+"No recibí respuesta."
+);
+}
+
+async function send(){
+
+const input = document.getElementById("input");
+const text = input.value.trim();
+
+if(!text) return;
+
+add(text,"user");
+input.value="";
+
+add("Pensando...","ai");
+
+try{
+
+const msgs =
+document.querySelectorAll(".ai");
+
+const loading =
+msgs[msgs.length - 1];
+
+const answer =
+await askGemini(text);
+
+loading.textContent = answer;
+
+speak(answer);
+
+}catch(err){
+
+const msgs =
+document.querySelectorAll(".ai");
+
+msgs[msgs.length - 1]
+.textContent =
+"Error al conectar con Gemini.";
+
+console.error(err);
+}
+}
+
+document
+.getElementById("input")
+.addEventListener("keydown",e=>{
+if(e.key==="Enter"){
+send();
+}
+});
+
+function listen(){
+
+const SR =
+window.SpeechRecognition ||
+window.webkitSpeechRecognition;
+
+if(!SR){
+alert("Tu navegador no soporta voz.");
+return;
+}
+
+const rec = new SR();
+
+rec.lang = "es-ES";
+
+rec.start();
+
+rec.onresult = e => {
+
+document.getElementById("input").value =
+e.results[0][0].transcript;
+
+send();
+};
+}
+</script>
